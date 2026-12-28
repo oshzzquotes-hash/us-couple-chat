@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Us — Couple Chat</title>
+  <meta name="theme-color" content="#09090d" />
+  <style>
+    :root {
+      --bg: #09090d;
+      --panel: #13141c;
+      --panel-2: #1c1e29;
+      --text: #f6f7fb;
+      --muted: #9ca3af;
+      --accent: #ff2e63;
+      --mine: #e11d48;
+      --border: #262938;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    .lock {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at top, #24101a, var(--bg) 65%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .lock.hidden { display: none; }
+    .lock-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      text-align: center;
+    }
+    .lock-card input {
+      width: 100%;
+      margin: 12px 0 8px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      text-align: center;
+      font-size: 1.1rem;
+      letter-spacing: 0.25em;
+      outline: none;
+    }
+    .err { color: #fda4af; font-size: 0.82rem; min-height: 18px; margin-bottom: 8px; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      background: rgba(19, 20, 28, 0.94);
+      border-bottom: 1px solid var(--border);
+    }
+    .couple-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent), #7c3aed);
+      display: grid; place-items: center; font-weight: 800;
+    }
+    .sub { font-size: 0.74rem; color: #34d399; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .tab, .ghost-btn {
+      border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); padding: 7px 10px; border-radius: 999px; font-size: 0.78rem; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+    main { flex: 1; overflow-y: auto; padding: 14px; display: none; flex-direction: column; gap: 10px; }
+    main.active { display: flex; }
+    .msg {
+      max-width: 80%; padding: 10px 13px; border-radius: 18px;
+      font-size: 0.95rem; line-height: 1.35; word-wrap: break-word;
+    }
+    .msg.them { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg.me { align-self: flex-end; background: var(--mine); border-bottom-right-radius: 4px; }
+    .meta { font-size: 0.72rem; opacity: 0.85; margin-top: 4px; display: flex; justify-content: space-between; gap: 10px; }
+    .chips { display: flex; gap: 6px; padding: 0 12px 8px; background: var(--panel); }
+    .chip { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+    .composer {
+      display: flex; gap: 8px; padding: 10px 12px;
+      background: var(--panel); border-top: 1px solid var(--border);
+    }
+    .composer select, .composer input {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text); outline: none;
+    }
+    .composer select { border-radius: 999px; padding: 0 10px; }
+    .composer input { flex: 1; border-radius: 999px; padding: 11px 14px; font-size: 0.95rem; }
+    .btn {
+      border: 0; border-radius: 999px; padding: 11px 15px;
+      background: var(--accent); color: #fff; font-weight: 700; cursor: pointer;
+    }
+    .note-form { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
+    .note-form input, .note-form textarea {
+      width: 100%; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); border-radius: 12px; padding: 10px 12px; font-family: inherit; outline: none;
+    }
+    .note-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .note-card h3 { margin: 0 0 4px; font-size: 0.98rem; }
+    .note-card p { margin: 0; color: var(--muted); font-size: 0.88rem; white-space: pre-wrap; }
+    .del-btn { border: 1px solid var(--border); background: transparent; color: #fca5a5; border-radius: 999px; padding: 5px 10px; font-size: 0.76rem; cursor: pointer; }
+    .call-modal {
+      position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; justify-content: space-between;
+      padding: 24px; background: radial-gradient(circle at top, #3b0d24, var(--bg) 70%);
+    }
+    .call-modal.open { display: flex; }
+    .call-top { display: flex; justify-content: space-between; align-items: center; }
+    .pill { background: rgba(255,255,255,0.08); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; }
+    .call-center { text-align: center; }
+    .call-avatar {
+      width: 96px; height: 96px; margin: 0 auto 14px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #7c3aed); display: grid; place-items: center; font-size: 2rem; font-weight: 800;
+    }
+    .phone-box { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 14px; max-width: 380px; width: 100%; margin: 18px auto 0; text-align: left; }
+    .phone-row { display: flex; gap: 8px; margin-top: 8px; }
+    .phone-row input { flex: 1; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 12px; padding: 10px 12px; outline: none; }
+    .call-actions { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .call-btn { width: 68px; height: 68px; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 0.8rem; cursor: pointer; }
+    .call-btn.active { background: var(--panel-2); border-color: var(--accent); }
+    .end-btn { width: 96px; height: 68px; border-radius: 999px; border: 0; background: var(--danger); color: #fff; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="lockScreen" class="lock">
+    <form id="lockForm" class="lock-card">
+      <div style="font-size:2rem;">💗</div>
+      <h2 style="margin:8px 0 4px;">Our Private Space</h2>
+      <p style="margin:0;color:var(--muted);font-size:0.88rem;">Enter PIN to unlock (1430)</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
+      <div id="pinErr" class="err"></div>
+      <button type="submit" class="btn" style="width:100%;margin-bottom:8px;">Unlock</button>
+      <button type="button" id="demoPinBtn" class="ghost-btn" style="width:100%;">Use Demo PIN (1430)</button>
+    </form>
+  </div>
+
+  <header>
+    <div class="couple-info">
+      <div class="avatar">US</div>
+      <div>
+        <div style="font-weight:700;">Us — Couple Chat</div>
+        <div class="sub">Local Storage Only</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="tab active" data-view="chatView">Chat</button>
+      <button class="tab" data-view="notesView">Memories</button>
+      <button id="openCallBtn" class="ghost-btn">Call</button>
+      <button id="lockBtn" class="ghost-btn">Lock</button>
+    </div>
+  </header>
+
+  <main id="chatView" class="active"></main>
+
+  <main id="notesView">
+    <form id="noteForm" class="note-form">
+      <input id="noteTitle" type="text" placeholder="Memory title" required />
+      <textarea id="noteBody" rows="2" placeholder="Details or date" required></textarea>
+      <button class="btn" type="submit">Save Memory</button>
+    </form>
+    <div id="notesList" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </main>
+
+  <div id="chipBar" class="chips">
+    <button type="button" class="chip" data-emoji="💗">💗</button>
+    <button type="button" class="chip" data-emoji="🦖">🦖</button>
+    <button type="button" class="chip" data-emoji="🥺">🥺</button>
+    <button type="button" class="chip" data-emoji="🔥">🔥</button>
+  </div>
+
+  <form id="composer" class="composer">
+    <select id="senderSelect">
+      <option value="me">Me</option>
+      <option value="them">Partner</option>
+    </select>
+    <input id="msgInput" type="text" placeholder="Message" autocomplete="off" />
+    <button class="btn" type="submit">Send</button>
+  </form>
+
+  <div id="callModal" class="call-modal">
+    <div class="call-top">
+      <span class="pill">Local Demo Call</span>
+      <span id="callTimer" class="pill">00:00</span>
+    </div>
+    <div class="call-center">
+      <div class="call-avatar">US</div>
+      <h2 style="margin:0 0 6px;">Connected (Demo)</h2>
+      <div id="callStatus" style="color:#34d399;font-size:0.9rem;">Microphone active · Speaker off</div>
+      <div class="phone-box">
+        <div style="font-size:0.75rem;color:var(--muted);font-weight:700;">PARTNER PHONE NUMBER (OPTIONAL)</div>
+        <div class="phone-row">
+          <input id="partnerPhone" type="tel" placeholder="+94 7X XXX XXXX" />
+          <button id="savePhoneBtn" type="button" class="btn">Save</button>
+        </div>
+        <a id="telLink" href="#" style="display:none;margin-top:8px;color:#fda4af;font-size:0.85rem;">Dial via phone carrier</a>
+        <p style="margin:10px 0 0;color:var(--muted);font-size:0.78rem;line-height:1.4;">
+          Real two-device live messaging and voice calling require Firebase and WebRTC. This call screen runs locally as a demo.
+        </p>
+      </div>
+    </div>
+    <div class="call-actions">
+      <button id="muteBtn" type="button" class="call-btn">Mute</button>
+      <button id="endCallBtn" type="button" class="end-btn">End Call</button>
+      <button id="speakerBtn" type="button" class="call-btn">Speaker</button>
+    </div>
+  </div>
+    <script>
+    const PIN = "1430";
+    const MSG_KEY = "us_chat_msgs_v1";
+    const NOTE_KEY = "us_chat_notes_v1";
+    const PHONE_KEY = "us_partner_phone_v1";
+
+    const lockScreen = document.getElementById("lockScreen");
+    const lockForm = document.getElementById("lockForm");
+    const pinInput = document.getElementById("pinInput");
+    const pinErr = document.getElementById("pinErr");
+    const chatView = document.getElementById("chatView");
+    const chipBar = document.getElementById("chipBar");
+    const composer = document.getElementById("composer");
+    const msgInput = document.getElementById("msgInput");
+    const senderSelect = document.getElementById("senderSelect");
+    const notesList = document.getElementById("notesList");
+
+    function unlockWith(val) {
+      if (val === PIN) {
+        pinErr.textContent = "";
+        pinInput.value = "";
+        lockScreen.classList.add("hidden");
+      } else {
+        pinErr.textContent = "Incorrect PIN. Try 1430.";
+      }
+    }
+
+    lockForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      unlockWith(pinInput.value.trim());
+    });
+    document.getElementById("demoPinBtn").addEventListener("click", () => unlockWith(PIN));
+    document.getElementById("lockBtn").addEventListener("click", () => lockScreen.classList.remove("hidden"));
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll("main").forEach((m) => m.classList.remove("active"));
+        tab.classList.add("active");
+        const isChat = tab.dataset.view === "chatView";
+        document.getElementById(tab.dataset.view).classList.add("active");
+        composer.style.display = isChat ? "flex" : "none";
+        chipBar.style.display = isChat ? "flex" : "none";
+      });
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        msgInput.value += chip.dataset.emoji;
+        msgInput.focus();
+      });
+    });
+
+    const getStore = (k) => { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; } };
+    const setStore = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+    function renderMsgs() {
+      const msgs = getStore(MSG_KEY);
+      chatView.innerHTML = "";
+      msgs.forEach((m, i) => {
+        const el = document.createElement("div");
+        el.className = `msg ${m.who}`;
+        el.innerHTML = `<div>${esc(m.text)}</div><div class="meta"><span>${esc(m.time)}</span><button type="button" data-i="${i}" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;">${m.liked ? "❤️" : "♡"}</button></div>`;
+        el.querySelector("button").addEventListener("click", () => {
+          msgs[i].liked = !msgs[i].liked;
+          setStore(MSG_KEY, msgs);
+          renderMsgs();
+        });
+        chatView.appendChild(el);
+      });
+      chatView.scrollTop = chatView.scrollHeight;
+    }
+
+    composer.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = msgInput.value.trim();
+      if (!text) return;
+      const msgs = getStore(MSG_KEY);
+      msgs.push({
+        who: senderSelect.value,
+        text,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        liked: false
+      });
+      setStore(MSG_KEY, msgs);
+      msgInput.value = "";
+      renderMsgs();
+    });
+
+    function renderNotes() {
+      const notes = getStore(NOTE_KEY);
+      notesList.innerHTML = "";
+      notes.forEach((n, i) => {
+        const card = document.createElement("div");
+        card.className = "note-card";
+        card.innerHTML = `<div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></div><button type="button" class="del-btn" data-i="${i}">Delete</button>`;
+        card.querySelector(".del-btn").addEventListener("click", () => {
+          notes.splice(i, 1);
+          setStore(NOTE_KEY, notes);
+          renderNotes();
+        });
+        notesList.appendChild(card);
+      });
+    }
+
+    document.getElementById("noteForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = document.getElementById("noteTitle").value.trim();
+      const body = document.getElementById("noteBody").value.trim();
+      if (!title || !body) return;
+      const notes = getStore(NOTE_KEY);
+      notes.unshift({ title, body });
+      setStore(NOTE_KEY, notes);
+      e.target.reset();
+      renderNotes();
+    });
+
+    const callModal = document.getElementById("callModal");
+    const callTimer = document.getElementById("callTimer");
+    const callStatus = document.getElementById("callStatus");
+    const partnerPhone = document.getElementById("partnerPhone");
+    const telLink = document.getElementById("telLink");
+    const muteBtn = document.getElementById("muteBtn");
+    const speakerBtn = document.getElementById("speakerBtn");
+    let callInterval = null, seconds = 0, muted = false, speaker = false;
+
+    function syncTel() {
+      const saved = localStorage.getItem(PHONE_KEY) || "";
+      partnerPhone.value = saved;
+      if (saved) {
+        telLink.href = `tel:${saved.replace(/\s+/g, "")}`;
+        telLink.style.display = "inline-block";
+      } else {
+        telLink.style.display = "none";
+      }
+    }
+    function syncAudioStatus() {
+      callStatus.textContent = `${muted ? "Microphone muted" : "Microphone active"} · ${speaker ? "Speaker on" : "Speaker off"}`;
+      muteBtn.classList.toggle("active", muted);
+      speakerBtn.classList.toggle("active", speaker);
+    }
+
+    document.getElementById("openCallBtn").addEventListener("click", () => {
+      syncTel();
+      muted = false; speaker = false; seconds = 0;
+      callTimer.textContent = "00:00";
+      syncAudioStatus();
+      callModal.classList.add("open");
+      clearInterval(callInterval);
+      callInterval = setInterval(() => {
+        seconds += 1;
+        const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+        const s = String(seconds % 60).padStart(2, "0");
+        callTimer.textContent = `${m}:${s}`;
+      }, 1000);
+    });
+
+    document.getElementById("endCallBtn").addEventListener("click", () => {
+      clearInterval(callInterval);
+      callModal.classList.remove("open");
+    });
+    muteBtn.addEventListener("click", () => { muted = !muted; syncAudioStatus(); });
+    speakerBtn.addEventListener("click", () => { speaker = !speaker; syncAudioStatus(); });
+    document.getElementById("savePhoneBtn").addEventListener("click", () => {
+      localStorage.setItem(PHONE_KEY, partnerPhone.value.trim());
+      syncTel();
+    });
+
+    renderMsgs();
+    renderNotes();
+  </script>
+</body>
+</html>
