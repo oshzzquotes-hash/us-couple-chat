@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Us — Couple Chat</title>
+  <title>Us — Chats</title>
   <meta name="theme-color" content="#09090d" />
   <link rel="manifest" href="./manifest.json" />
   <style>
@@ -26,20 +26,29 @@
     .actions { display: flex; gap: 5px; flex-shrink: 0; flex-wrap: nowrap; }
     .tab, .ghost-btn { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); padding: 6px 8px; border-radius: 999px; font-size: 0.72rem; cursor: pointer; white-space: nowrap; }
     .tab.active { background: var(--accent); border-color: var(--accent); font-weight: 700; }
+    .layout { flex: 1; display: flex; min-height: 0; }
+    aside { width: 260px; border-right: 1px solid var(--border); background: #0f1017; display: flex; flex-direction: column; }
+    .room-box { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .room-box input { width: 100%; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 0.84rem; outline: none; }
+    .room-list { flex: 1; overflow-y: auto; }
+    .room-item { padding: 10px 12px; border-bottom: 1px solid rgba(38,41,56,0.6); cursor: pointer; }
+    .room-item.active { background: var(--panel-2); border-left: 3px solid var(--accent); }
+    .room-name { font-weight: 700; font-size: 0.88rem; }
+    .room-sub { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     main { flex: 1; overflow-y: auto; padding: 14px; display: none; flex-direction: column; gap: 10px; }
     main.active { display: flex; }
     .msg { max-width: 80%; padding: 10px 13px; border-radius: 18px; font-size: 0.95rem; line-height: 1.35; word-wrap: break-word; }
     .msg.them { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
     .msg.me { align-self: flex-end; background: var(--mine); border-bottom-right-radius: 4px; }
+    .sender-tag { font-size: 0.68rem; opacity: 0.8; margin-bottom: 2px; font-weight: 700; }
     .msg-img { display: block; max-width: 100%; border-radius: 12px; margin-bottom: 6px; max-height: 280px; object-fit: cover; }
     .msg-link { display: inline-block; margin-top: 6px; color: #ffe4e6; text-decoration: underline; font-size: 0.85rem; }
     .meta { font-size: 0.72rem; opacity: 0.85; margin-top: 4px; display: flex; justify-content: space-between; gap: 10px; }
     .chips { display: flex; gap: 6px; padding: 0 12px 8px; background: var(--panel); align-items: center; }
     .chip { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
     .composer { display: flex; gap: 8px; padding: 10px 12px; background: var(--panel); border-top: 1px solid var(--border); }
-    .composer select, .composer input { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); outline: none; }
-    .composer select { border-radius: 999px; padding: 0 10px; }
-    .composer input { flex: 1; border-radius: 999px; padding: 11px 14px; font-size: 0.95rem; }
+    .composer input { flex: 1; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 999px; padding: 11px 14px; font-size: 0.95rem; outline: none; }
     .btn { border: 0; border-radius: 999px; padding: 11px 15px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
     .note-form { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
     .note-form input, .note-form textarea { width: 100%; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 12px; padding: 10px 12px; font-family: inherit; outline: none; }
@@ -47,26 +56,18 @@
     .note-card h3 { margin: 0 0 4px; font-size: 0.98rem; }
     .note-card p { margin: 0; color: var(--muted); font-size: 0.88rem; white-space: pre-wrap; }
     .del-btn { border: 1px solid var(--border); background: transparent; color: #fca5a5; border-radius: 999px; padding: 5px 10px; font-size: 0.76rem; cursor: pointer; }
-    .call-modal { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; justify-content: space-between; padding: 24px; background: radial-gradient(circle at top, #3b0d24, var(--bg) 70%); }
-    .call-modal.open { display: flex; }
-    .call-top { display: flex; justify-content: space-between; align-items: center; }
-    .pill { background: rgba(255,255,255,0.08); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; }
-    .call-center { text-align: center; }
-    .call-avatar { width: 96px; height: 96px; margin: 0 auto 14px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #7c3aed); display: grid; place-items: center; font-size: 2rem; font-weight: 800; }
-    .phone-box { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 14px; max-width: 380px; width: 100%; margin: 18px auto 0; text-align: left; }
-    .phone-row { display: flex; gap: 8px; margin-top: 8px; }
-    .phone-row input { flex: 1; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 12px; padding: 10px 12px; outline: none; }
-    .call-actions { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .call-btn { width: 68px; height: 68px; border-radius: 50%; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 0.8rem; cursor: pointer; }
-    .call-btn.active { background: var(--panel-2); border-color: var(--accent); }
-    .end-btn { width: 96px; height: 68px; border-radius: 999px; border: 0; background: var(--danger); color: #fff; font-weight: 700; cursor: pointer; }
+    @media (max-width: 700px) {
+      aside { display: none; width: 100%; }
+      aside.mobile-open { display: flex; }
+      .pane.mobile-hide { display: none; }
+    }
   </style>
 </head>
 <body>
   <div id="lockScreen" class="lock">
     <form id="lockForm" class="lock-card">
-      <div style="font-size:2rem;">💗</div>
-      <h2 style="margin:8px 0 4px;">Our Private Space</h2>
+      <div style="font-size:2rem;">💬</div>
+      <h2 style="margin:8px 0 4px;">Private Chats</h2>
       <p style="margin:0;color:var(--muted);font-size:0.88rem;">Enter PIN to unlock today (1430)</p>
       <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
       <div id="pinErr" class="err"></div>
@@ -77,60 +78,53 @@
 
   <header>
     <div class="couple-info">
+      <button id="roomsToggleBtn" class="ghost-btn">Rooms</button>
       <div class="avatar">US</div>
       <div>
-        <div class="title">Us — Couple Chat</div>
+        <div id="roomTitle" class="title">default-couple-room</div>
         <div id="syncStatus" class="sub">Connecting Firestore...</div>
       </div>
     </div>
     <div class="actions">
       <button class="tab active" data-view="chatView">Chat</button>
       <button class="tab" data-view="notesView">Memories</button>
-      <button id="openCallBtn" class="ghost-btn">Call</button>
       <button id="lockBtn" class="ghost-btn">Lock</button>
     </div>
   </header>
 
-  <main id="chatView" class="active"></main>
-  <main id="notesView">
-    <form id="noteForm" class="note-form">
-      <input id="noteTitle" type="text" placeholder="Memory title" required />
-      <textarea id="noteBody" rows="2" placeholder="Details or date" required></textarea>
-      <button class="btn" type="submit">Save Memory</button>
-    </form>
-    <div id="notesList" style="display:flex;flex-direction:column;gap:10px;"></div>
-  </main>
+  <div class="layout">
+    <aside id="roomsSidebar">
+      <form id="roomForm" class="room-box">
+        <input id="myNameInput" type="text" placeholder="Your name (e.g. Osanda)" />
+        <input id="roomCodeInput" type="text" placeholder="Room code (e.g. LOVE-101)" />
+        <button class="btn" type="submit">Join / Create Room</button>
+      </form>
+      <div id="roomList" class="room-list"></div>
+    </aside>
 
-  <div id="chipBar" class="chips">
-    <button type="button" class="chip" data-emoji="💗">💗</button>
-    <button type="button" class="chip" data-emoji="🦖">🦖</button>
-    <button type="button" class="chip" data-emoji="🥺">🥺</button>
-    <button type="button" class="chip" data-emoji="🔥">🔥</button>
-    <label class="chip" style="margin-left:auto;">📷 Photo<input id="photoInput" type="file" accept="image/*" hidden /></label>
-  </div>
+    <div id="chatPane" class="pane">
+      <main id="chatView" class="active"></main>
+      <main id="notesView">
+        <form id="noteForm" class="note-form">
+          <input id="noteTitle" type="text" placeholder="Memory title" required />
+          <textarea id="noteBody" rows="2" placeholder="Details or date" required></textarea>
+          <button class="btn" type="submit">Save Memory</button>
+        </form>
+        <div id="notesList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </main>
 
-  <form id="composer" class="composer">
-    <select id="senderSelect"><option value="me">Me</option><option value="them">Partner</option></select>
-    <input id="msgInput" type="text" placeholder="Message or Drive/YouTube link" autocomplete="off" />
-    <button class="btn" type="submit">Send</button>
-  </form>
-
-  <div id="callModal" class="call-modal">
-    <div class="call-top"><span class="pill">Local Demo Call</span><span id="callTimer" class="pill">00:00</span></div>
-    <div class="call-center">
-      <div class="call-avatar">US</div>
-      <h2 style="margin:0 0 6px;">Connected (Demo)</h2>
-      <div id="callStatus" style="color:#34d399;font-size:0.9rem;">Microphone active · Speaker off</div>
-      <div class="phone-box">
-        <div style="font-size:0.75rem;color:var(--muted);font-weight:700;">PARTNER PHONE NUMBER (OPTIONAL)</div>
-        <div class="phone-row"><input id="partnerPhone" type="tel" placeholder="+94 7X XXX XXXX" /><button id="savePhoneBtn" type="button" class="btn">Save</button></div>
-        <a id="telLink" href="#" style="display:none;margin-top:8px;color:#fda4af;font-size:0.85rem;">Dial via phone carrier</a>
+      <div id="chipBar" class="chips">
+        <button type="button" class="chip" data-emoji="💗">💗</button>
+        <button type="button" class="chip" data-emoji="🦖">🦖</button>
+        <button type="button" class="chip" data-emoji="🥺">🥺</button>
+        <button type="button" class="chip" data-emoji="🔥">🔥</button>
+        <label class="chip" style="margin-left:auto;">📷 Photo<input id="photoInput" type="file" accept="image/*" hidden /></label>
       </div>
-    </div>
-    <div class="call-actions">
-      <button id="muteBtn" type="button" class="call-btn">Mute</button>
-      <button id="endCallBtn" type="button" class="end-btn">End Call</button>
-      <button id="speakerBtn" type="button" class="call-btn">Speaker</button>
+
+      <form id="composer" class="composer">
+        <input id="msgInput" type="text" placeholder="Message or Drive/YouTube link" autocomplete="off" />
+        <button class="btn" type="submit">Send</button>
+      </form>
     </div>
   </div>
     <script type="module">
@@ -147,15 +141,33 @@
       measurementId: "G-Q9WHERHEMK"
     };
 
-    const PIN = "1430", ROOM_ID = "default-couple-room";
-    const MSG_KEY = "us_chat_msgs_v1", NOTE_KEY = "us_chat_notes_v1", PHONE_KEY = "us_partner_phone_v1", UNLOCK_DAY_KEY = "us_unlocked_day_v1";
+    const PIN = "1430", DEFAULT_ROOM = "default-couple-room";
+    const ROOMS_KEY = "us_rooms_v1", ACTIVE_ROOM_KEY = "us_active_room_v1", NAME_KEY = "us_my_name_v1", UNLOCK_DAY_KEY = "us_unlocked_day_v1";
+    const msgKey = (r) => `us_msgs_${r}`, noteKey = (r) => `us_notes_${r}`;
+
     const syncStatus = document.getElementById("syncStatus"), lockScreen = document.getElementById("lockScreen");
     const chatView = document.getElementById("chatView"), chipBar = document.getElementById("chipBar"), composer = document.getElementById("composer");
-    const msgInput = document.getElementById("msgInput"), senderSelect = document.getElementById("senderSelect"), notesList = document.getElementById("notesList"), photoInput = document.getElementById("photoInput");
+    const msgInput = document.getElementById("msgInput"), notesList = document.getElementById("notesList"), photoInput = document.getElementById("photoInput");
+    const roomListEl = document.getElementById("roomList"), roomTitleEl = document.getElementById("roomTitle");
+    const myNameInput = document.getElementById("myNameInput"), roomCodeInput = document.getElementById("roomCodeInput");
+    const sidebar = document.getElementById("roomsSidebar"), chatPane = document.getElementById("chatPane");
 
     let db = null, cloudReady = false, msgsCache = [], notesCache = [];
+    let unsubMsgs = null, unsubNotes = null;
+
     try { db = getFirestore(initializeApp(firebaseConfig)); cloudReady = true; }
     catch { syncStatus.textContent = "Local Fallback"; }
+
+    const getStore = (k, fb = []) => { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(fb)); } catch { return fb; } };
+    const setStore = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const extractUrl = (s = "") => (s.match(/https?:\/\/[^\s]+/i) || [""])[0];
+
+    let rooms = getStore(ROOMS_KEY, [DEFAULT_ROOM]);
+    if (!rooms.includes(DEFAULT_ROOM)) rooms.unshift(DEFAULT_ROOM);
+    let activeRoom = localStorage.getItem(ACTIVE_ROOM_KEY) || DEFAULT_ROOM;
+    let myName = localStorage.getItem(NAME_KEY) || "Me";
+    myNameInput.value = myName;
 
     const todayKey = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`; };
     const syncLockForToday = () => lockScreen.classList.toggle("hidden", localStorage.getItem(UNLOCK_DAY_KEY) === todayKey());
@@ -167,6 +179,41 @@
     document.getElementById("demoPinBtn").addEventListener("click", () => unlockWith(PIN));
     document.getElementById("lockBtn").addEventListener("click", () => { localStorage.removeItem(UNLOCK_DAY_KEY); lockScreen.classList.remove("hidden"); });
 
+    function setMobileRooms(open) {
+      if (window.innerWidth <= 700) {
+        sidebar.classList.toggle("mobile-open", open);
+        chatPane.classList.toggle("mobile-hide", open);
+      }
+    }
+    document.getElementById("roomsToggleBtn").addEventListener("click", () => {
+      setMobileRooms(!sidebar.classList.contains("mobile-open"));
+    });
+
+    function renderRooms() {
+      roomListEl.innerHTML = "";
+      rooms.forEach((r) => {
+        const last = getStore(msgKey(r), []).slice(-1)[0];
+        const div = document.createElement("div");
+        div.className = `room-item ${r === activeRoom ? "active" : ""}`;
+        div.innerHTML = `<div class="room-name">${esc(r)}</div><div class="room-sub">${last ? esc((last.sender ? last.sender + ": " : "") + (last.text || (last.imageBase64 ? "📷 Photo" : ""))) : "No messages yet"}</div>`;
+        div.addEventListener("click", () => { switchRoom(r); setMobileRooms(false); });
+        roomListEl.appendChild(div);
+      });
+    }
+
+    document.getElementById("roomForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cleanName = (myNameInput.value || "").trim() || "Me";
+      myName = cleanName;
+      localStorage.setItem(NAME_KEY, myName);
+      const rawCode = (roomCodeInput.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "-");
+      const target = rawCode || activeRoom;
+      if (!rooms.includes(target)) { rooms.unshift(target); setStore(ROOMS_KEY, rooms); }
+      roomCodeInput.value = "";
+      switchRoom(target);
+      setMobileRooms(false);
+    });
+
     document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
       document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
       document.querySelectorAll("main").forEach((m) => m.classList.remove("active"));
@@ -175,24 +222,21 @@
       document.getElementById(t.dataset.view).classList.add("active");
       composer.style.display = isChat ? "flex" : "none";
       chipBar.style.display = isChat ? "flex" : "none";
+      setMobileRooms(false);
     }));
     document.querySelectorAll(".chip[data-emoji]").forEach((c) => c.addEventListener("click", () => { msgInput.value += c.dataset.emoji; msgInput.focus(); }));
-
-    const getStore = (k) => { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; } };
-    const setStore = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-    const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    const extractUrl = (s = "") => (s.match(/https?:\/\/[^\s]+/i) || [""])[0];
 
     function renderMsgs() {
       chatView.innerHTML = "";
       msgsCache.forEach((m) => {
-        const el = document.createElement("div"); el.className = `msg ${m.who || "them"}`;
+        const isMine = (m.sender || "").toLowerCase() === (myName || "").toLowerCase();
+        const el = document.createElement("div"); el.className = `msg ${isMine ? "me" : "them"}`;
         const url = extractUrl(m.text || "");
-        el.innerHTML = `${m.imageBase64 ? `<img class="msg-img" src="${m.imageBase64}" alt="Shared photo" />` : ""}${m.text ? `<div>${esc(m.text)}</div>` : ""}${url ? `<a class="msg-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}<div class="meta"><span>${esc(m.time || "")}</span><button type="button" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;">${m.liked ? "❤️" : "♡"}</button></div>`;
+        el.innerHTML = `<div class="sender-tag">${esc(m.sender || "Member")}</div>${m.imageBase64 ? `<img class="msg-img" src="${m.imageBase64}" alt="Shared photo" />` : ""}${m.text ? `<div>${esc(m.text)}</div>` : ""}${url ? `<a class="msg-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}<div class="meta"><span>${esc(m.time || "")}</span><button type="button" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;">${m.liked ? "❤️" : "♡"}</button></div>`;
         el.querySelector("button").addEventListener("click", async () => {
           const next = !m.liked; m.liked = next;
-          if (cloudReady && m.id) await updateDoc(doc(db, "rooms", ROOM_ID, "messages", m.id), { liked: next });
-          else { setStore(MSG_KEY, msgsCache); renderMsgs(); }
+          if (cloudReady && m.id) await updateDoc(doc(db, "rooms", activeRoom, "messages", m.id), { liked: next });
+          else { setStore(msgKey(activeRoom), msgsCache); renderMsgs(); }
         });
         chatView.appendChild(el);
       });
@@ -212,9 +256,11 @@
     }
 
     async function sendMessage({ text = "", imageBase64 = "" }) {
-      const item = { who: senderSelect.value, text: text.trim(), imageBase64, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), liked: false, createdAt: serverTimestamp() };
-      if (cloudReady) await addDoc(collection(db, "rooms", ROOM_ID, "messages"), item);
-      else { msgsCache.push({ ...item, id: String(Date.now()) }); setStore(MSG_KEY, msgsCache); renderMsgs(); }
+      const sender = (myNameInput.value || myName || "Me").trim() || "Me";
+      myName = sender; localStorage.setItem(NAME_KEY, myName);
+      const item = { sender, text: text.trim(), imageBase64, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), liked: false, createdAt: serverTimestamp() };
+      if (cloudReady) await addDoc(collection(db, "rooms", activeRoom, "messages"), item);
+      else { msgsCache.push({ ...item, id: String(Date.now()) }); setStore(msgKey(activeRoom), msgsCache); renderMsgs(); renderRooms(); }
     }
 
     composer.addEventListener("submit", async (e) => { e.preventDefault(); const t = msgInput.value.trim(); if (!t) return; msgInput.value = ""; await sendMessage({ text: t }); });
@@ -231,8 +277,8 @@
         const card = document.createElement("div"); card.className = "note-card";
         card.innerHTML = `<div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></div><button type="button" class="del-btn">Delete</button>`;
         card.querySelector(".del-btn").addEventListener("click", async () => {
-          if (cloudReady && n.id) await deleteDoc(doc(db, "rooms", ROOM_ID, "memories", n.id));
-          else { notesCache = notesCache.filter((x) => x !== n); setStore(NOTE_KEY, notesCache); renderNotes(); }
+          if (cloudReady && n.id) await deleteDoc(doc(db, "rooms", activeRoom, "memories", n.id));
+          else { notesCache = notesCache.filter((x) => x !== n); setStore(noteKey(activeRoom), notesCache); renderNotes(); }
         });
         notesList.appendChild(card);
       });
@@ -243,26 +289,39 @@
       const title = document.getElementById("noteTitle").value.trim(), body = document.getElementById("noteBody").value.trim();
       if (!title || !body) return;
       const item = { title, body, createdAt: serverTimestamp() };
-      if (cloudReady) await addDoc(collection(db, "rooms", ROOM_ID, "memories"), item);
-      else { notesCache.unshift({ ...item, id: String(Date.now()) }); setStore(NOTE_KEY, notesCache); renderNotes(); }
+      if (cloudReady) await addDoc(collection(db, "rooms", activeRoom, "memories"), item);
+      else { notesCache.unshift({ ...item, id: String(Date.now()) }); setStore(noteKey(activeRoom), notesCache); renderNotes(); }
       e.target.reset();
     });
 
-    msgsCache = getStore(MSG_KEY); notesCache = getStore(NOTE_KEY); renderMsgs(); renderNotes();
-    if (cloudReady) {
-      onSnapshot(query(collection(db, "rooms", ROOM_ID, "messages"), orderBy("createdAt", "asc")), (s) => { msgsCache = s.docs.map((d) => ({ id: d.id, ...d.data() })); setStore(MSG_KEY, msgsCache); renderMsgs(); syncStatus.textContent = "Firestore Live"; }, () => { syncStatus.textContent = "Rules / Sync Error"; });
-      onSnapshot(query(collection(db, "rooms", ROOM_ID, "memories"), orderBy("createdAt", "desc")), (s) => { notesCache = s.docs.map((d) => ({ id: d.id, ...d.data() })); setStore(NOTE_KEY, notesCache); renderNotes(); });
+    function switchRoom(roomId) {
+      activeRoom = roomId;
+      localStorage.setItem(ACTIVE_ROOM_KEY, activeRoom);
+      roomTitleEl.textContent = activeRoom;
+      renderRooms();
+      msgsCache = getStore(msgKey(activeRoom), []);
+      notesCache = getStore(noteKey(activeRoom), []);
+      renderMsgs();
+      renderNotes();
+      if (unsubMsgs) unsubMsgs();
+      if (unsubNotes) unsubNotes();
+      if (cloudReady) {
+        syncStatus.textContent = "Connecting Firestore...";
+        unsubMsgs = onSnapshot(query(collection(db, "rooms", activeRoom, "messages"), orderBy("createdAt", "asc")), (s) => {
+          msgsCache = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setStore(msgKey(activeRoom), msgsCache);
+          renderMsgs(); renderRooms();
+          syncStatus.textContent = "Firestore Live";
+        }, () => { syncStatus.textContent = "Rules / Sync Error"; });
+        unsubNotes = onSnapshot(query(collection(db, "rooms", activeRoom, "memories"), orderBy("createdAt", "desc")), (s) => {
+          notesCache = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setStore(noteKey(activeRoom), notesCache);
+          renderNotes();
+        });
+      }
     }
 
-    const callModal = document.getElementById("callModal"), callTimer = document.getElementById("callTimer"), callStatus = document.getElementById("callStatus"), partnerPhone = document.getElementById("partnerPhone"), telLink = document.getElementById("telLink"), muteBtn = document.getElementById("muteBtn"), speakerBtn = document.getElementById("speakerBtn");
-    let callInterval = null, seconds = 0, muted = false, speaker = false;
-    const syncTel = () => { const v = localStorage.getItem(PHONE_KEY) || ""; partnerPhone.value = v; telLink.href = v ? `tel:${v.replace(/\s+/g,"")}` : "#"; telLink.style.display = v ? "inline-block" : "none"; };
-    const syncAudio = () => { callStatus.textContent = `${muted ? "Microphone muted" : "Microphone active"} · ${speaker ? "Speaker on" : "Speaker off"}`; muteBtn.classList.toggle("active", muted); speakerBtn.classList.toggle("active", speaker); };
-    document.getElementById("openCallBtn").addEventListener("click", () => { syncTel(); muted = false; speaker = false; seconds = 0; callTimer.textContent = "00:00"; syncAudio(); callModal.classList.add("open"); clearInterval(callInterval); callInterval = setInterval(() => { seconds += 1; callTimer.textContent = `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`; }, 1000); });
-    document.getElementById("endCallBtn").addEventListener("click", () => { clearInterval(callInterval); callModal.classList.remove("open"); });
-    muteBtn.addEventListener("click", () => { muted = !muted; syncAudio(); });
-    speakerBtn.addEventListener("click", () => { speaker = !speaker; syncAudio(); });
-    document.getElementById("savePhoneBtn").addEventListener("click", () => { localStorage.setItem(PHONE_KEY, partnerPhone.value.trim()); syncTel(); });
+    switchRoom(activeRoom);
     syncLockForToday();
   </script>
 </body>
