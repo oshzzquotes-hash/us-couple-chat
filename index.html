@@ -34,6 +34,8 @@
     aside { width: 260px; border-right: 1px solid var(--border); background: #0f1017; display: flex; flex-direction: column; }
     .room-box { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
     .room-box input { width: 100%; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 0.84rem; outline: none; }
+    .room-row { display: flex; gap: 6px; }
+    .room-row .ghost-btn { flex: 1; padding: 8px 6px; text-align: center; }
     .room-msg { font-size: 0.75rem; color: #fda4af; min-height: 16px; }
     .room-list { flex: 1; overflow-y: auto; }
     .room-item { padding: 10px 12px; border-bottom: 1px solid rgba(38,41,56,0.6); cursor: pointer; }
@@ -112,6 +114,10 @@
         <input id="myNameInput" type="text" placeholder="Your name (e.g. Osanda)" />
         <input id="roomCodeInput" type="text" placeholder="Room code (e.g. 101)" />
         <button class="btn" type="submit">Join Couple Room (Max 2)</button>
+        <div class="room-row">
+          <button type="button" id="genCodeBtn" class="ghost-btn">New Code</button>
+          <button type="button" id="copyInviteBtn" class="ghost-btn">Copy Invite</button>
+        </div>
         <div id="roomMsg" class="room-msg"></div>
       </form>
       <div id="roomList" class="room-list"></div>
@@ -156,7 +162,7 @@
       measurementId: "G-Q9WHERHEMK"
     };
 
-    const PIN = "1430", DEFAULT_ROOM = "101", MAX_MEMBERS = 2;
+    const PIN = "1430", DEFAULT_ROOM = "101", MAX_MEMBERS = 2, APP_URL = "https://oshzzquotes-hash.github.io/";
     const ROOMS_KEY = "us_rooms_v2", ACTIVE_ROOM_KEY = "us_active_room_v2", NAME_KEY = "us_my_name_v2", UNLOCK_DAY_KEY = "us_unlocked_day_v2", CLIENT_ID_KEY = "us_client_id_v1", FACE_SAMPLE_KEY = "us_face_sample_v1";
     const msgKey = (r) => `us_msgs_${r}`, noteKey = (r) => `us_notes_${r}`;
 
@@ -337,8 +343,29 @@
       }
     }
 
+    document.getElementById("genCodeBtn").addEventListener("click", () => {
+      const code = "US-" + Math.floor(1000 + Math.random() * 9000);
+      roomCodeInput.value = code;
+      roomMsgEl.style.color = "#34d399";
+      roomMsgEl.textContent = `Generated ${code}. Tap Join to open it.`;
+    });
+
+    document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+      const code = (roomCodeInput.value || activeRoom || DEFAULT_ROOM).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "-") || DEFAULT_ROOM;
+      const inviteText = `Us Chat Invite\nLink: ${APP_URL}\nRoom Code: ${code}\nPIN: ${PIN}\nInstall via Chrome menu -> Install app`;
+      try {
+        await navigator.clipboard.writeText(inviteText);
+        roomMsgEl.style.color = "#34d399";
+        roomMsgEl.textContent = `Invite copied for ${code}.`;
+      } catch {
+        roomMsgEl.style.color = "#fda4af";
+        roomMsgEl.textContent = `Copy failed. Code: ${code} · PIN: ${PIN}`;
+      }
+    });
+
     document.getElementById("roomForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      roomMsgEl.style.color = "#fda4af";
       const rawCode = (roomCodeInput.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "-");
       const target = rawCode || activeRoom;
       roomCodeInput.value = "";
