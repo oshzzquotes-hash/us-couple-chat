@@ -13,10 +13,14 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; }
-    .lock { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at top, #24101a, var(--bg) 65%); display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .lock { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at top, #24101a, var(--bg) 65%); display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; }
     .lock.hidden { display: none; }
-    .lock-card { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--border); border-radius: 24px; padding: 24px; text-align: center; }
-    .lock-card input { width: 100%; margin: 12px 0 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); text-align: center; font-size: 1.1rem; letter-spacing: 0.25em; outline: none; }
+    .lock-card { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--border); border-radius: 24px; padding: 22px; text-align: center; }
+    .lock-card input { width: 100%; margin: 10px 0 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); text-align: center; font-size: 1.1rem; letter-spacing: 0.25em; outline: none; }
+    .face-box { margin: 10px 0; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: #0c0d13; position: relative; display: none; }
+    .face-box.active { display: block; }
+    .face-box video { width: 100%; max-height: 210px; object-fit: cover; display: block; transform: scaleX(-1); }
+    .face-ring { position: absolute; inset: 18px; border: 2px dashed rgba(255, 46, 99, 0.75); border-radius: 999px; pointer-events: none; }
     .err { color: #fda4af; font-size: 0.82rem; min-height: 18px; margin-bottom: 8px; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: rgba(19, 20, 28, 0.94); border-bottom: 1px solid var(--border); }
     .couple-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -69,10 +73,19 @@
     <form id="lockForm" class="lock-card">
       <div style="font-size:2rem;">💬</div>
       <h2 style="margin:8px 0 4px;">Private Chats</h2>
-      <p style="margin:0;color:var(--muted);font-size:0.88rem;">Enter PIN to unlock today (1430)</p>
+      <p style="margin:0;color:var(--muted);font-size:0.86rem;">Face Demo or PIN (1430)</p>
+
+      <div id="faceBox" class="face-box">
+        <video id="faceVideo" autoplay playsinline muted></video>
+        <div class="face-ring"></div>
+      </div>
+
+      <button type="button" id="faceUnlockBtn" class="btn" style="width:100%;margin-top:10px;margin-bottom:8px;">📷 Unlock with Face Demo</button>
+      <button type="button" id="enrollFaceBtn" class="ghost-btn" style="width:100%;margin-bottom:8px;">Save / Reset Face Sample</button>
+
       <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
       <div id="pinErr" class="err"></div>
-      <button type="submit" class="btn" style="width:100%;margin-bottom:8px;">Unlock</button>
+      <button type="submit" class="btn" style="width:100%;margin-bottom:8px;">Unlock with PIN</button>
       <button type="button" id="demoPinBtn" class="ghost-btn" style="width:100%;">Use Demo PIN (1430)</button>
     </form>
   </div>
@@ -144,7 +157,7 @@
     };
 
     const PIN = "1430", DEFAULT_ROOM = "101", MAX_MEMBERS = 2;
-    const ROOMS_KEY = "us_rooms_v2", ACTIVE_ROOM_KEY = "us_active_room_v2", NAME_KEY = "us_my_name_v2", UNLOCK_DAY_KEY = "us_unlocked_day_v2", CLIENT_ID_KEY = "us_client_id_v1";
+    const ROOMS_KEY = "us_rooms_v2", ACTIVE_ROOM_KEY = "us_active_room_v2", NAME_KEY = "us_my_name_v2", UNLOCK_DAY_KEY = "us_unlocked_day_v2", CLIENT_ID_KEY = "us_client_id_v1", FACE_SAMPLE_KEY = "us_face_sample_v1";
     const msgKey = (r) => `us_msgs_${r}`, noteKey = (r) => `us_notes_${r}`;
 
     const syncStatus = document.getElementById("syncStatus"), lockScreen = document.getElementById("lockScreen");
@@ -153,9 +166,11 @@
     const roomListEl = document.getElementById("roomList"), roomTitleEl = document.getElementById("roomTitle"), roomMsgEl = document.getElementById("roomMsg");
     const myNameInput = document.getElementById("myNameInput"), roomCodeInput = document.getElementById("roomCodeInput");
     const sidebar = document.getElementById("roomsSidebar"), chatPane = document.getElementById("chatPane");
+    const faceBox = document.getElementById("faceBox"), faceVideo = document.getElementById("faceVideo");
+    const pinErr = document.getElementById("pinErr");
 
     let db = null, cloudReady = false, msgsCache = [], notesCache = [], memberCounts = {};
-    let unsubMsgs = null, unsubNotes = null, unsubRoomMeta = null;
+    let unsubMsgs = null, unsubNotes = null, unsubRoomMeta = null, faceStream = null;
 
     try { db = getFirestore(initializeApp(firebaseConfig)); cloudReady = true; }
     catch { syncStatus.textContent = "Local Fallback"; }
@@ -178,14 +193,83 @@
     myNameInput.value = myName;
 
     const todayKey = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`; };
-    const syncLockForToday = () => lockScreen.classList.toggle("hidden", localStorage.getItem(UNLOCK_DAY_KEY) === todayKey());
-    const unlockWith = (v) => {
-      if (v === PIN) { document.getElementById("pinErr").textContent = ""; document.getElementById("pinInput").value = ""; localStorage.setItem(UNLOCK_DAY_KEY, todayKey()); lockScreen.classList.add("hidden"); }
-      else { document.getElementById("pinErr").textContent = "Incorrect PIN. Try 1430."; }
+    const stopFaceCam = () => {
+      if (faceStream) { faceStream.getTracks().forEach((t) => t.stop()); faceStream = null; }
+      faceBox.classList.remove("active");
     };
+    const syncLockForToday = () => {
+      const unlocked = localStorage.getItem(UNLOCK_DAY_KEY) === todayKey();
+      lockScreen.classList.toggle("hidden", unlocked);
+      if (unlocked) stopFaceCam();
+    };
+    const unlockWith = (v) => {
+      if (v === PIN) { pinErr.textContent = ""; document.getElementById("pinInput").value = ""; localStorage.setItem(UNLOCK_DAY_KEY, todayKey()); syncLockForToday(); }
+      else { pinErr.textContent = "Incorrect PIN. Try 1430."; }
+    };
+
+    async function startFaceCam() {
+      if (!navigator.mediaDevices?.getUserMedia) { pinErr.textContent = "Camera not supported. Use PIN 1430."; return null; }
+      faceBox.classList.add("active");
+      if (!faceStream) {
+        faceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        faceVideo.srcObject = faceStream;
+        await faceVideo.play();
+      }
+      await new Promise((r) => setTimeout(r, 450));
+      const c = document.createElement("canvas"); c.width = 48; c.height = 36;
+      c.getContext("2d").drawImage(faceVideo, 0, 0, c.width, c.height);
+      const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      const gray = [];
+      for (let i = 0; i < data.length; i += 4) gray.push((data[i] + data[i+1] + data[i+2]) / 3);
+      return gray;
+    }
+
+    function faceSimilarity(a, b) {
+      if (!a || !b || a.length !== b.length) return 0;
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) diff += Math.abs(a[i] - b[i]);
+      return 1 - diff / (a.length * 255);
+    }
+
+    document.getElementById("enrollFaceBtn").addEventListener("click", async () => {
+      try {
+        pinErr.textContent = "Capturing face sample...";
+        const sample = await startFaceCam();
+        if (!sample) return;
+        localStorage.setItem(FACE_SAMPLE_KEY, JSON.stringify(sample));
+        stopFaceCam();
+        pinErr.textContent = "Face sample saved (demo only).";
+      } catch { stopFaceCam(); pinErr.textContent = "Camera permission denied. Use PIN 1430."; }
+    });
+
+    document.getElementById("faceUnlockBtn").addEventListener("click", async () => {
+      try {
+        pinErr.textContent = "Checking face...";
+        const saved = getStore(FACE_SAMPLE_KEY, null);
+        const current = await startFaceCam();
+        if (!current) return;
+        if (!saved) {
+          localStorage.setItem(FACE_SAMPLE_KEY, JSON.stringify(current));
+          stopFaceCam();
+          localStorage.setItem(UNLOCK_DAY_KEY, todayKey());
+          syncLockForToday();
+          return;
+        }
+        const score = faceSimilarity(saved, current);
+        stopFaceCam();
+        if (score >= 0.72) {
+          pinErr.textContent = "";
+          localStorage.setItem(UNLOCK_DAY_KEY, todayKey());
+          syncLockForToday();
+        } else {
+          pinErr.textContent = `Face mismatch (${Math.round(score * 100)}%). Try again or use PIN 1430.`;
+        }
+      } catch { stopFaceCam(); pinErr.textContent = "Camera blocked. Use PIN 1430."; }
+    });
+
     document.getElementById("lockForm").addEventListener("submit", (e) => { e.preventDefault(); unlockWith(document.getElementById("pinInput").value.trim()); });
     document.getElementById("demoPinBtn").addEventListener("click", () => unlockWith(PIN));
-    document.getElementById("lockBtn").addEventListener("click", () => { localStorage.removeItem(UNLOCK_DAY_KEY); lockScreen.classList.remove("hidden"); });
+    document.getElementById("lockBtn").addEventListener("click", () => { localStorage.removeItem(UNLOCK_DAY_KEY); syncLockForToday(); });
 
     function setMobileRooms(open) {
       if (window.innerWidth <= 700) {
