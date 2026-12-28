@@ -45,6 +45,7 @@
     .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     main { flex: 1; overflow-y: auto; padding: 14px; display: none; flex-direction: column; gap: 10px; }
     main.active { display: flex; }
+    .empty-room { margin: auto; text-align: center; max-width: 320px; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
     .msg { max-width: 80%; padding: 10px 13px; border-radius: 18px; font-size: 0.95rem; line-height: 1.35; word-wrap: break-word; }
     .msg.them { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
     .msg.me { align-self: flex-end; background: var(--mine); border-bottom-right-radius: 4px; }
@@ -63,6 +64,7 @@
     .note-card h3 { margin: 0 0 4px; font-size: 0.98rem; }
     .note-card p { margin: 0; color: var(--muted); font-size: 0.88rem; white-space: pre-wrap; }
     .del-btn { border: 1px solid var(--border); background: transparent; color: #fca5a5; border-radius: 999px; padding: 5px 10px; font-size: 0.76rem; cursor: pointer; }
+    .hidden-ui { display: none !important; }
     @media (max-width: 700px) {
       aside { display: none; width: 100%; }
       aside.mobile-open { display: flex; }
@@ -97,8 +99,8 @@
       <button id="roomsToggleBtn" class="ghost-btn">Rooms</button>
       <div class="avatar">US</div>
       <div>
-        <div id="roomTitle" class="title">101</div>
-        <div id="syncStatus" class="sub">Connecting Firestore...</div>
+        <div id="roomTitle" class="title">Select Room</div>
+        <div id="syncStatus" class="sub">Choose or create a room</div>
       </div>
     </div>
     <div class="actions">
@@ -112,8 +114,8 @@
     <aside id="roomsSidebar">
       <form id="roomForm" class="room-box">
         <input id="myNameInput" type="text" placeholder="Your name (e.g. Osanda)" />
-        <input id="roomCodeInput" type="text" placeholder="Room code (e.g. 101)" />
-        <button class="btn" type="submit">Join Couple Room (Max 2)</button>
+        <input id="roomCodeInput" type="text" placeholder="Room code (e.g. US-4821)" />
+        <button class="btn" type="submit">Create / Join Room (Max 2)</button>
         <div class="room-row">
           <button type="button" id="genCodeBtn" class="ghost-btn">New Code</button>
           <button type="button" id="copyInviteBtn" class="ghost-btn">Copy Invite</button>
@@ -134,7 +136,7 @@
         <div id="notesList" style="display:flex;flex-direction:column;gap:10px;"></div>
       </main>
 
-      <div id="chipBar" class="chips">
+      <div id="chipBar" class="chips hidden-ui">
         <button type="button" class="chip" data-emoji="💗">💗</button>
         <button type="button" class="chip" data-emoji="🦖">🦖</button>
         <button type="button" class="chip" data-emoji="🥺">🥺</button>
@@ -142,7 +144,7 @@
         <label class="chip" style="margin-left:auto;">📷 Photo<input id="photoInput" type="file" accept="image/*" hidden /></label>
       </div>
 
-      <form id="composer" class="composer">
+      <form id="composer" class="composer hidden-ui">
         <input id="msgInput" type="text" placeholder="Message or Drive/YouTube link" autocomplete="off" />
         <button class="btn" type="submit">Send</button>
       </form>
@@ -150,7 +152,7 @@
   </div>
     <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, query, orderBy, onSnapshot, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, deleteDoc, doc, query, orderBy, onSnapshot, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAiCkZIn3Y1WLDesxT-1f8pudtRxcm2Fc0",
@@ -162,12 +164,13 @@
       measurementId: "G-Q9WHERHEMK"
     };
 
-    const PIN = "1430", DEFAULT_ROOM = "101", MAX_MEMBERS = 2, APP_URL = "https://oshzzquotes-hash.github.io/";
-    const ROOMS_KEY = "us_rooms_v2", ACTIVE_ROOM_KEY = "us_active_room_v2", NAME_KEY = "us_my_name_v2", UNLOCK_DAY_KEY = "us_unlocked_day_v2", CLIENT_ID_KEY = "us_client_id_v1", FACE_SAMPLE_KEY = "us_face_sample_v1";
+    const PIN = "1430", MAX_MEMBERS = 2, APP_URL = "https://oshzzquotes-hash.github.io/us-couple-chat/";
+    const ROOMS_KEY = "us_rooms_v3", NAME_KEY = "us_my_name_v2", UNLOCK_DAY_KEY = "us_unlocked_day_v2", CLIENT_ID_KEY = "us_client_id_v1", FACE_SAMPLE_KEY = "us_face_sample_v1";
     const msgKey = (r) => `us_msgs_${r}`, noteKey = (r) => `us_notes_${r}`;
 
     const syncStatus = document.getElementById("syncStatus"), lockScreen = document.getElementById("lockScreen");
-    const chatView = document.getElementById("chatView"), chipBar = document.getElementById("chipBar"), composer = document.getElementById("composer");
+    const chatView = document.getElementById("chatView"), notesView = document.getElementById("notesView");
+    const chipBar = document.getElementById("chipBar"), composer = document.getElementById("composer");
     const msgInput = document.getElementById("msgInput"), notesList = document.getElementById("notesList"), photoInput = document.getElementById("photoInput");
     const roomListEl = document.getElementById("roomList"), roomTitleEl = document.getElementById("roomTitle"), roomMsgEl = document.getElementById("roomMsg");
     const myNameInput = document.getElementById("myNameInput"), roomCodeInput = document.getElementById("roomCodeInput");
@@ -177,6 +180,7 @@
 
     let db = null, cloudReady = false, msgsCache = [], notesCache = [], memberCounts = {};
     let unsubMsgs = null, unsubNotes = null, unsubRoomMeta = null, faceStream = null;
+    let activeRoom = null;
 
     try { db = getFirestore(initializeApp(firebaseConfig)); cloudReady = true; }
     catch { syncStatus.textContent = "Local Fallback"; }
@@ -192,9 +196,7 @@
       return id;
     })();
 
-    let rooms = getStore(ROOMS_KEY, [DEFAULT_ROOM]);
-    if (!rooms.includes(DEFAULT_ROOM)) rooms.unshift(DEFAULT_ROOM);
-    let activeRoom = localStorage.getItem(ACTIVE_ROOM_KEY) || DEFAULT_ROOM;
+    let rooms = getStore(ROOMS_KEY, []);
     let myName = localStorage.getItem(NAME_KEY) || "Me";
     myNameInput.value = myName;
 
@@ -203,14 +205,32 @@
       if (faceStream) { faceStream.getTracks().forEach((t) => t.stop()); faceStream = null; }
       faceBox.classList.remove("active");
     };
-    const syncLockForToday = () => {
+
+    function setMobileRooms(open) {
+      if (window.innerWidth <= 700) {
+        sidebar.classList.toggle("mobile-open", open);
+        chatPane.classList.toggle("mobile-hide", open);
+      }
+    }
+
+    const syncLockForToday = (justUnlocked = false) => {
       const unlocked = localStorage.getItem(UNLOCK_DAY_KEY) === todayKey();
       lockScreen.classList.toggle("hidden", unlocked);
-      if (unlocked) stopFaceCam();
+      if (unlocked) {
+        stopFaceCam();
+        if (justUnlocked || !activeRoom) setMobileRooms(true);
+      }
     };
+
     const unlockWith = (v) => {
-      if (v === PIN) { pinErr.textContent = ""; document.getElementById("pinInput").value = ""; localStorage.setItem(UNLOCK_DAY_KEY, todayKey()); syncLockForToday(); }
-      else { pinErr.textContent = "Incorrect PIN. Try 1430."; }
+      if (v === PIN) {
+        pinErr.textContent = "";
+        document.getElementById("pinInput").value = "";
+        localStorage.setItem(UNLOCK_DAY_KEY, todayKey());
+        syncLockForToday(true);
+      } else {
+        pinErr.textContent = "Incorrect PIN. Try 1430.";
+      }
     };
 
     async function startFaceCam() {
@@ -258,7 +278,7 @@
           localStorage.setItem(FACE_SAMPLE_KEY, JSON.stringify(current));
           stopFaceCam();
           localStorage.setItem(UNLOCK_DAY_KEY, todayKey());
-          syncLockForToday();
+          syncLockForToday(true);
           return;
         }
         const score = faceSimilarity(saved, current);
@@ -266,7 +286,7 @@
         if (score >= 0.72) {
           pinErr.textContent = "";
           localStorage.setItem(UNLOCK_DAY_KEY, todayKey());
-          syncLockForToday();
+          syncLockForToday(true);
         } else {
           pinErr.textContent = `Face mismatch (${Math.round(score * 100)}%). Try again or use PIN 1430.`;
         }
@@ -276,17 +296,26 @@
     document.getElementById("lockForm").addEventListener("submit", (e) => { e.preventDefault(); unlockWith(document.getElementById("pinInput").value.trim()); });
     document.getElementById("demoPinBtn").addEventListener("click", () => unlockWith(PIN));
     document.getElementById("lockBtn").addEventListener("click", () => { localStorage.removeItem(UNLOCK_DAY_KEY); syncLockForToday(); });
+    document.getElementById("roomsToggleBtn").addEventListener("click", () => setMobileRooms(!sidebar.classList.contains("mobile-open")));
 
-    function setMobileRooms(open) {
-      if (window.innerWidth <= 700) {
-        sidebar.classList.toggle("mobile-open", open);
-        chatPane.classList.toggle("mobile-hide", open);
+    function syncChatAvailability() {
+      const hasRoom = Boolean(activeRoom);
+      chipBar.classList.toggle("hidden-ui", !hasRoom);
+      composer.classList.toggle("hidden-ui", !hasRoom);
+      if (!hasRoom) {
+        roomTitleEl.textContent = "Select Room";
+        syncStatus.textContent = "Create or join a room first";
+        chatView.innerHTML = `<div class="empty-room"><h3 style="margin:0 0 8px;">No Room Selected</h3><p style="margin:0;font-size:0.88rem;">Open <strong>Rooms</strong>, tap <strong>New Code</strong> (or enter a code), and join to start chatting.</p></div>`;
+        notesList.innerHTML = "";
       }
     }
-    document.getElementById("roomsToggleBtn").addEventListener("click", () => setMobileRooms(!sidebar.classList.contains("mobile-open")));
 
     function renderRooms() {
       roomListEl.innerHTML = "";
+      if (!rooms.length) {
+        roomListEl.innerHTML = `<div style="padding:14px;color:var(--muted);font-size:0.82rem;">No rooms yet. Tap <strong>New Code</strong> to create one.</div>`;
+        return;
+      }
       rooms.forEach((r) => {
         const last = getStore(msgKey(r), []).slice(-1)[0];
         const count = memberCounts[r] ?? "?";
@@ -321,172 +350,163 @@
       });
     }
 
-    async function joinRoomWithLimit(targetRoom, closeMobile = false) {
-      roomMsgEl.textContent = "";
-      const cleanName = (myNameInput.value || myName || "Me").trim() || "Me";
-      myName = cleanName;
-      localStorage.setItem(NAME_KEY, myName);
-      try {
-        const res = await claimRoomSlot(targetRoom, myName);
-        if (!res.ok) {
-          memberCounts[targetRoom] = res.count;
-          renderRooms();
-          roomMsgEl.textContent = `Room ${targetRoom} is full (${MAX_MEMBERS}/${MAX_MEMBERS} couple members).`;
-          return;
-        }
-        memberCounts[targetRoom] = res.count;
-        if (!rooms.includes(targetRoom)) { rooms.unshift(targetRoom); setStore(ROOMS_KEY, rooms); }
-        switchRoom(targetRoom);
-        if (closeMobile) setMobileRooms(false);
-      } catch {
-        roomMsgEl.textContent = "Could not verify room limit. Check Firestore rules.";
-      }
-    }
-
-    document.getElementById("genCodeBtn").addEventListener("click", () => {
-      const code = "US-" + Math.floor(1000 + Math.random() * 9000);
-      roomCodeInput.value = code;
-      roomMsgEl.style.color = "#34d399";
-      roomMsgEl.textContent = `Generated ${code}. Tap Join to open it.`;
-    });
-
-    document.getElementById("copyInviteBtn").addEventListener("click", async () => {
-      const code = (roomCodeInput.value || activeRoom || DEFAULT_ROOM).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "-") || DEFAULT_ROOM;
-      const inviteText = `Us Chat Invite\nLink: ${APP_URL}\nRoom Code: ${code}\nPIN: ${PIN}\nInstall via Chrome menu -> Install app`;
-      try {
-        await navigator.clipboard.writeText(inviteText);
-        roomMsgEl.style.color = "#34d399";
-        roomMsgEl.textContent = `Invite copied for ${code}.`;
-      } catch {
-        roomMsgEl.style.color = "#fda4af";
-        roomMsgEl.textContent = `Copy failed. Code: ${code} · PIN: ${PIN}`;
-      }
-    });
-
-    document.getElementById("roomForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      roomMsgEl.style.color = "#fda4af";
-      const rawCode = (roomCodeInput.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "-");
-      const target = rawCode || activeRoom;
-      roomCodeInput.value = "";
-      await joinRoomWithLimit(target, true);
-    });
-
-    document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
-      document.querySelectorAll("main").forEach((m) => m.classList.remove("active"));
-      t.classList.add("active");
-      const isChat = t.dataset.view === "chatView";
-      document.getElementById(t.dataset.view).classList.add("active");
-      composer.style.display = isChat ? "flex" : "none";
-      chipBar.style.display = isChat ? "flex" : "none";
-      setMobileRooms(false);
-    }));
-    document.querySelectorAll(".chip[data-emoji]").forEach((c) => c.addEventListener("click", () => { msgInput.value += c.dataset.emoji; msgInput.focus(); }));
-
-    function renderMsgs() {
+    function renderMsgs(list) {
+      if (!activeRoom) return;
       chatView.innerHTML = "";
-      msgsCache.forEach((m) => {
-        const isMine = m.senderId ? m.senderId === clientId : (m.sender || "").toLowerCase() === (myName || "").toLowerCase();
-        const el = document.createElement("div"); el.className = `msg ${isMine ? "me" : "them"}`;
+      list.forEach((m) => {
+        const div = document.createElement("div");
+        const isMe = m.clientId ? m.clientId === clientId : m.sender === myName;
+        div.className = `msg ${isMe ? "me" : "them"}`;
         const url = extractUrl(m.text || "");
-        el.innerHTML = `<div class="sender-tag">${esc(m.sender || "Member")}</div>${m.imageBase64 ? `<img class="msg-img" src="${m.imageBase64}" alt="Shared photo" />` : ""}${m.text ? `<div>${esc(m.text)}</div>` : ""}${url ? `<a class="msg-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}<div class="meta"><span>${esc(m.time || "")}</span><button type="button" style="background:none;border:none;color:inherit;cursor:pointer;padding:0;">${m.liked ? "❤️" : "♡"}</button></div>`;
-        el.querySelector("button").addEventListener("click", async () => {
-          const next = !m.liked; m.liked = next;
-          if (cloudReady && m.id) await updateDoc(doc(db, "rooms", activeRoom, "messages", m.id), { liked: next });
-          else { setStore(msgKey(activeRoom), msgsCache); renderMsgs(); }
-        });
-        chatView.appendChild(el);
+        div.innerHTML =
+          `<div class="sender-tag">${esc(m.sender || "Partner")}</div>` +
+          (m.imageBase64 ? `<img class="msg-img" src="${m.imageBase64}" alt="photo" />` : "") +
+          (m.text ? `<div>${esc(m.text)}</div>` : "") +
+          (url ? `<a class="msg-link" href="${esc(url)}" target="_blank" rel="noopener">Open link</a>` : "") +
+          `<div class="meta"><span>${esc(m.time || "")}</span></div>`;
+        chatView.appendChild(div);
       });
       chatView.scrollTop = chatView.scrollHeight;
     }
 
-    async function compressImageToBase64(file) {
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      let q = 0.72, out = canvas.toDataURL("image/jpeg", q);
-      while (out.length > 700000 && q > 0.25) { q -= 0.12; out = canvas.toDataURL("image/jpeg", q); }
-      if (out.length > 900000) throw new Error("Image too large for Firestore 1MB limit.");
-      return out;
-    }
-
-    async function sendMessage({ text = "", imageBase64 = "" }) {
-      const sender = (myNameInput.value || myName || "Me").trim() || "Me";
-      myName = sender; localStorage.setItem(NAME_KEY, myName);
-      const item = { sender, senderId: clientId, text: text.trim(), imageBase64, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), liked: false, createdAt: serverTimestamp() };
-      if (cloudReady) await addDoc(collection(db, "rooms", activeRoom, "messages"), item);
-      else { msgsCache.push({ ...item, id: String(Date.now()) }); setStore(msgKey(activeRoom), msgsCache); renderMsgs(); renderRooms(); }
-    }
-
-    composer.addEventListener("submit", async (e) => { e.preventDefault(); const t = msgInput.value.trim(); if (!t) return; msgInput.value = ""; await sendMessage({ text: t }); });
-    photoInput.addEventListener("change", async (e) => {
-      const f = e.target.files?.[0]; if (!f) return;
-      try { syncStatus.textContent = "Compressing photo..."; const img = await compressImageToBase64(f); await sendMessage({ text: msgInput.value.trim(), imageBase64: img }); msgInput.value = ""; }
-      catch (err) { alert(err.message || "Could not attach photo."); }
-      finally { photoInput.value = ""; syncStatus.textContent = cloudReady ? "Firestore Live" : "Local Storage Only"; }
-    });
-
-    function renderNotes() {
+    function renderNotes(list) {
+      if (!activeRoom) return;
       notesList.innerHTML = "";
-      notesCache.forEach((n) => {
-        const card = document.createElement("div"); card.className = "note-card";
-        card.innerHTML = `<div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></div><button type="button" class="del-btn">Delete</button>`;
-        card.querySelector(".del-btn").addEventListener("click", async () => {
-          if (cloudReady && n.id) await deleteDoc(doc(db, "rooms", activeRoom, "memories", n.id));
-          else { notesCache = notesCache.filter((x) => x !== n); setStore(noteKey(activeRoom), notesCache); renderNotes(); }
-        });
-        notesList.appendChild(card);
+      list.forEach((n) => {
+        const card = document.createElement("div");
+        card.className = "note-card";
+        card.innerHTML = `<div><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></div>`;
+        const del = document.createElement("button");
+        del.className = "del-btn"; del.textContent = "Delete";
+        del.onclick = async () => {
+          if (cloudReady && n.id) await deleteDoc(doc(db, "rooms", activeRoom, "notes", n.id));
+          else { const next = getStore(noteKey(activeRoom), []).filter((x) => x.id !== n.id); setStore(noteKey(activeRoom), next); renderNotes(next); }
+        };
+        card.appendChild(del); notesList.appendChild(card);
       });
     }
 
-    document.getElementById("noteForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const title = document.getElementById("noteTitle").value.trim(), body = document.getElementById("noteBody").value.trim();
-      if (!title || !body) return;
-      const item = { title, body, createdAt: serverTimestamp() };
-      if (cloudReady) await addDoc(collection(db, "rooms", activeRoom, "memories"), item);
-      else { notesCache.unshift({ ...item, id: String(Date.now()) }); setStore(noteKey(activeRoom), notesCache); renderNotes(); }
-      e.target.reset();
-    });
-
-    function switchRoom(roomId) {
-      activeRoom = roomId;
-      localStorage.setItem(ACTIVE_ROOM_KEY, activeRoom);
-      roomTitleEl.textContent = activeRoom;
-      renderRooms();
-      msgsCache = getStore(msgKey(activeRoom), []);
-      notesCache = getStore(noteKey(activeRoom), []);
-      renderMsgs();
-      renderNotes();
+    function subscribeRoom(roomId) {
       if (unsubMsgs) unsubMsgs();
       if (unsubNotes) unsubNotes();
       if (unsubRoomMeta) unsubRoomMeta();
-      if (cloudReady) {
-        syncStatus.textContent = "Connecting Firestore...";
-        unsubRoomMeta = onSnapshot(doc(db, "rooms", activeRoom), (snap) => {
-          const members = snap.exists() && Array.isArray(snap.data().members) ? snap.data().members : [];
-          memberCounts[activeRoom] = members.length;
-          renderRooms();
-          syncStatus.textContent = `Firestore Live · ${members.length}/${MAX_MEMBERS}`;
-        });
-        unsubMsgs = onSnapshot(query(collection(db, "rooms", activeRoom, "messages"), orderBy("createdAt", "asc")), (s) => {
-          msgsCache = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setStore(msgKey(activeRoom), msgsCache);
-          renderMsgs(); renderRooms();
-        }, () => { syncStatus.textContent = "Rules / Sync Error"; });
-        unsubNotes = onSnapshot(query(collection(db, "rooms", activeRoom, "memories"), orderBy("createdAt", "desc")), (s) => {
-          notesCache = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setStore(noteKey(activeRoom), notesCache);
-          renderNotes();
-        });
-      }
+
+      activeRoom = roomId;
+      roomTitleEl.textContent = roomId;
+      syncChatAvailability();
+
+      msgsCache = getStore(msgKey(roomId), []);
+      notesCache = getStore(noteKey(roomId), []);
+      renderMsgs(msgsCache);
+      renderNotes(notesCache);
+      renderRooms();
+
+      if (!cloudReady) { syncStatus.textContent = `Local · ${memberCounts[roomId] ?? 1}/${MAX_MEMBERS}`; return; }
+
+      unsubRoomMeta = onSnapshot(doc(db, "rooms", roomId), (snap) => {
+        const members = snap.exists() && Array.isArray(snap.data().members) ? snap.data().members : [];
+        memberCounts[roomId] = members.length;
+        syncStatus.textContent = `Firestore Live · ${members.length}/${MAX_MEMBERS}`;
+        renderRooms();
+      });
+
+      unsubMsgs = onSnapshot(query(collection(db, "rooms", roomId, "messages"), orderBy("createdAt", "asc")), (snap) => {
+        msgsCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setStore(msgKey(roomId), msgsCache);
+        renderMsgs(msgsCache);
+      });
+
+      unsubNotes = onSnapshot(query(collection(db, "rooms", roomId, "notes"), orderBy("createdAt", "desc")), (snap) => {
+        notesCache = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setStore(noteKey(roomId), notesCache);
+        renderNotes(notesCache);
+      });
     }
 
-    joinRoomWithLimit(activeRoom, false);
-    syncLockForToday();
+    async function joinRoomWithLimit(rawCode, closeMobileOnSuccess = false) {
+      const code = (rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (!code) { roomMsgEl.textContent = "Enter a room code."; return; }
+      myName = (myNameInput.value || "").trim() || "Me";
+      localStorage.setItem(NAME_KEY, myName);
+      roomMsgEl.textContent = "Checking room capacity...";
+      try {
+        const res = await claimRoomSlot(code, myName);
+        if (!res.ok) { roomMsgEl.textContent = `Room ${code} is full (${MAX_MEMBERS}/${MAX_MEMBERS}).`; return; }
+        roomMsgEl.textContent = "";
+        memberCounts[code] = res.count;
+        if (!rooms.includes(code)) { rooms.unshift(code); setStore(ROOMS_KEY, rooms); }
+        roomCodeInput.value = code;
+        subscribeRoom(code);
+        if (closeMobileOnSuccess) setMobileRooms(false);
+      } catch { roomMsgEl.textContent = "Could not verify room limit."; }
+    }
+
+    document.getElementById("roomForm").addEventListener("submit", (e) => { e.preventDefault(); joinRoomWithLimit(roomCodeInput.value, true); });
+    document.getElementById("genCodeBtn").addEventListener("click", () => {
+      const code = "US-" + Math.floor(1000 + Math.random() * 9000);
+      roomCodeInput.value = code;
+      joinRoomWithLimit(code, true);
+    });
+    document.getElementById("copyInviteBtn").addEventListener("click", async () => {
+      const code = (roomCodeInput.value || activeRoom || "").trim().toUpperCase();
+      if (!code) { roomMsgEl.textContent = "Create or enter a room code first."; return; }
+      const text = `Join our private Us chat (${MAX_MEMBERS} max): ${APP_URL} | PIN: ${PIN} | Room: ${code}`;
+      try { await navigator.clipboard.writeText(text); roomMsgEl.textContent = `Copied invite for ${code}`; }
+      catch { roomMsgEl.textContent = text; }
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.view;
+      chatView.classList.toggle("active", target === "chatView");
+      notesView.classList.toggle("active", target === "notesView");
+      setMobileRooms(false);
+    }));
+
+    document.querySelectorAll(".chip[data-emoji]").forEach((ch) => ch.addEventListener("click", () => { msgInput.value += ch.dataset.emoji; msgInput.focus(); }));
+
+    async function sendPayload({ text = "", imageBase64 = "" }) {
+      if (!activeRoom) { roomMsgEl.textContent = "Join a room first."; setMobileRooms(true); return; }
+      myName = (myNameInput.value || "").trim() || myName || "Me";
+      localStorage.setItem(NAME_KEY, myName);
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const payload = { sender: myName, clientId, text, imageBase64, time, createdAt: serverTimestamp() };
+      if (cloudReady) await addDoc(collection(db, "rooms", activeRoom, "messages"), payload);
+      else { const next = [...getStore(msgKey(activeRoom), []), { ...payload, id: String(Date.now()) }]; setStore(msgKey(activeRoom), next); renderMsgs(next); }
+    }
+
+    composer.addEventListener("submit", async (e) => { e.preventDefault(); const text = msgInput.value.trim(); if (!text) return; msgInput.value = ""; await sendPayload({ text }); });
+
+    photoInput.addEventListener("change", () => {
+      const file = photoInput.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+          const c = document.createElement("canvas"); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          await sendPayload({ imageBase64: c.toDataURL("image/jpeg", 0.72) });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file); photoInput.value = "";
+    });
+
+    document.getElementById("noteForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeRoom) { roomMsgEl.textContent = "Join a room first."; setMobileRooms(true); return; }
+      const title = document.getElementById("noteTitle").value.trim(), body = document.getElementById("noteBody").value.trim();
+      if (!title || !body) return;
+      if (cloudReady) await addDoc(collection(db, "rooms", activeRoom, "notes"), { title, body, createdAt: serverTimestamp() });
+      else { const next = [{ id: String(Date.now()), title, body }, ...getStore(noteKey(activeRoom), [])]; setStore(noteKey(activeRoom), next); renderNotes(next); }
+      e.target.reset();
+    });
+
+    syncChatAvailability();
+    renderRooms();
+    syncLockForToday(false);
   </script>
 </body>
 </html>
